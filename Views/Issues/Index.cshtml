@@ -1,0 +1,230 @@
+@model CivicPulse.Models.ViewModels.IssueFilterViewModel
+@{
+    ViewData["Title"] = "Reported Issues Directory";
+    ViewData["Subtitle"] = "Comprehensive catalog of all submitted, assigned, and resolved civic issues across the municipality.";
+}
+
+<!-- Search & Filter Card -->
+<div class="cp-card mb-4">
+    <div class="cp-card-body p-3">
+        <form asp-action="Index" method="get" class="row g-2 align-items-center">
+            <!-- Search Text -->
+            <div class="col-lg-3 col-md-6">
+                <label class="small text-muted fw-semibold">Search Catalog</label>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+                    <input type="text" name="search" value="@Model.Search" placeholder="Search keywords, #CP-..., or address..." class="cp-form-control form-control-sm border-start-0" />
+                </div>
+            </div>
+
+            <!-- Category Filter -->
+            <div class="col-lg-2 col-md-3 col-sm-6">
+                <label class="small text-muted fw-semibold">Category</label>
+                <select name="categoryId" class="cp-form-control form-select-sm">
+                    <option value="">All Categories</option>
+                    @foreach (var c in Model.Categories)
+                    {
+                        <option value="@c.Value" selected="@(Model.CategoryId.HasValue && Model.CategoryId.Value.ToString() == c.Value)">@c.Text</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Status Filter -->
+            <div class="col-lg-2 col-md-3 col-sm-6">
+                <label class="small text-muted fw-semibold">Status</label>
+                <select name="status" class="cp-form-control form-select-sm">
+                    <option value="">All Statuses</option>
+                    @foreach (IssueStatus s in Enum.GetValues(typeof(IssueStatus)))
+                    {
+                        <option value="@s" selected="@(Model.Status.HasValue && Model.Status.Value == s)">@s</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Priority Band Filter -->
+            <div class="col-lg-2 col-md-3 col-sm-6">
+                <label class="small text-muted fw-semibold">Priority Tier</label>
+                <select name="priorityBand" class="cp-form-control form-select-sm">
+                    <option value="">All Tiers</option>
+                    @foreach (PriorityBand p in Enum.GetValues(typeof(PriorityBand)))
+                    {
+                        <option value="@p" selected="@(Model.PriorityBand.HasValue && Model.PriorityBand.Value == p)">@p</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Sort By -->
+            <div class="col-lg-2 col-md-3 col-sm-6">
+                <label class="small text-muted fw-semibold">Sort Order</label>
+                <select name="sortBy" class="cp-form-control form-select-sm">
+                    <option value="priority_desc" selected="@(Model.SortBy == "priority_desc")">Priority: High to Low</option>
+                    <option value="priority_asc" selected="@(Model.SortBy == "priority_asc")">Priority: Low to High</option>
+                    <option value="date_desc" selected="@(Model.SortBy == "date_desc")">Date: Newest First</option>
+                    <option value="date_asc" selected="@(Model.SortBy == "date_asc")">Date: Oldest First</option>
+                    <option value="severity_desc" selected="@(Model.SortBy == "severity_desc")">Severity Impact</option>
+                </select>
+            </div>
+
+            <!-- Buttons -->
+            <div class="col-lg-1 col-md-12 d-flex align-items-end gap-1">
+                <button type="submit" class="btn btn-sm btn-cp-dark w-100">
+                    <i class="bi bi-filter"></i>
+                </button>
+                <a asp-action="Index" class="btn btn-sm btn-cp-outline" title="Reset">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Results Header & Table -->
+<div class="cp-card">
+    <div class="cp-card-header d-flex justify-content-between align-items-center">
+        <div>
+            <h5 class="cp-card-title mb-0">
+                <i class="bi bi-table text-teal"></i> Issue Records 
+                <span class="badge bg-light text-muted border small ms-2">@Model.TotalCount Reports</span>
+            </h5>
+        </div>
+        <a asp-action="Create" class="btn btn-sm btn-cp-primary">
+            <i class="bi bi-plus-circle"></i> New Report
+        </a>
+    </div>
+
+    <div class="cp-card-body p-0">
+        @if (Model.Issues.Count == 0)
+        {
+            <div class="cp-empty-state">
+                <div class="cp-empty-icon"><i class="bi bi-search"></i></div>
+                <div class="cp-empty-title">No matching reports found</div>
+                <div class="cp-empty-desc">
+                    Try broadening your filters or keyword query to discover reported issues across the city.
+                </div>
+                <a asp-action="Index" class="btn btn-sm btn-cp-outline">Clear All Filters</a>
+            </div>
+        }
+        else
+        {
+            <div class="cp-table-responsive">
+                <table class="cp-table">
+                    <thead>
+                        <tr>
+                            <th>Tracking ID</th>
+                            <th>Issue Title & Location</th>
+                            <th>Category</th>
+                            <th>Status</th>
+                            <th>Priority Score</th>
+                            <th>Submitted</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var issue in Model.Issues)
+                        {
+                            var prioColor = issue.PriorityBand == PriorityBand.Critical ? "#EF4444" :
+                                            issue.PriorityBand == PriorityBand.High ? "#F59E0B" :
+                                            issue.PriorityBand == PriorityBand.Medium ? "#14B8A6" : "#64748B";
+
+                            <tr>
+                                <td>
+                                    <span class="fw-bold text-dark font-monospace">#@issue.TrackingNumber</span>
+                                    @if (issue.IsPotentialDuplicate)
+                                    {
+                                        <div class="badge bg-warning-subtle text-warning-emphasis small mt-1" title="@issue.DuplicateNotes">
+                                            <i class="bi bi-intersect"></i> Duplicate Alert
+                                        </div>
+                                    }
+                                </td>
+                                <td>
+                                    <a asp-action="Details" asp-route-id="@issue.Id" class="fw-semibold text-dark text-decoration-none d-block">
+                                        @issue.Title
+                                    </a>
+                                    <div class="small text-muted mt-1">
+                                        <i class="bi bi-geo-alt text-teal"></i> @issue.AreaName
+                                        @if (!string.IsNullOrEmpty(issue.Address))
+                                        {
+                                            <span>&bull; @issue.Address</span>
+                                        }
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="d-inline-flex align-items-center gap-1 small fw-semibold" style="color: @issue.Category.BadgeColor;">
+                                        <i class="bi @issue.Category.IconClass"></i> @issue.Category.Name
+                                    </span>
+                                </td>
+                                <td>
+                                    <partial name="_StatusBadge" model="issue.Status" />
+                                </td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="fw-bold small" style="color: @prioColor; width: 48px;">
+                                            @issue.PriorityScore/100
+                                        </div>
+                                        <div class="cp-priority-meter flex-grow-1" style="width: 70px;">
+                                            <div class="cp-priority-bar @(issue.PriorityBand.ToString().ToLower())" style="width: @issue.PriorityScore%;"></div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="small text-muted" title="@issue.CreatedAt.ToString("g")">
+                                        @issue.CreatedAt.ToString("MMM dd, yyyy")
+                                    </span>
+                                </td>
+                                <td class="text-end">
+                                    <a asp-action="Details" asp-route-id="@issue.Id" class="btn btn-sm btn-cp-outline">
+                                        Review
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination Controls -->
+            @if (Model.TotalPages > 1)
+            {
+                <div class="p-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div class="small text-muted">
+                        Page <strong>@Model.Page</strong> of <strong>@Model.TotalPages</strong> &bull; Total @Model.TotalCount issues
+                    </div>
+                    <nav aria-label="Page navigation">
+                        <ul class="pagination pagination-sm mb-0">
+                            <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
+                                <a class="page-link" asp-action="Index" 
+                                   asp-route-page="@(Model.Page - 1)" 
+                                   asp-route-search="@Model.Search" 
+                                   asp-route-categoryId="@Model.CategoryId" 
+                                   asp-route-status="@Model.Status" 
+                                   asp-route-priorityBand="@Model.PriorityBand" 
+                                   asp-route-sortBy="@Model.SortBy">Previous</a>
+                            </li>
+                            @for (int p = 1; p <= Model.TotalPages; p++)
+                            {
+                                <li class="page-item @(Model.Page == p ? "active" : "")">
+                                    <a class="page-link" asp-action="Index" 
+                                       asp-route-page="@p" 
+                                       asp-route-search="@Model.Search" 
+                                       asp-route-categoryId="@Model.CategoryId" 
+                                       asp-route-status="@Model.Status" 
+                                       asp-route-priorityBand="@Model.PriorityBand" 
+                                       asp-route-sortBy="@Model.SortBy">@p</a>
+                                </li>
+                            }
+                            <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
+                                <a class="page-link" asp-action="Index" 
+                                   asp-route-page="@(Model.Page + 1)" 
+                                   asp-route-search="@Model.Search" 
+                                   asp-route-categoryId="@Model.CategoryId" 
+                                   asp-route-status="@Model.Status" 
+                                   asp-route-priorityBand="@Model.PriorityBand" 
+                                   asp-route-sortBy="@Model.SortBy">Next</a>
+                            </li>
+                        </ul>
+                    </nav>
+                </div>
+            }
+        }
+    </div>
+</div>

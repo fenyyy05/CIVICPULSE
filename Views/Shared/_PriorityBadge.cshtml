@@ -1,0 +1,20 @@
+@model CivicPulse.Models.Enums.PriorityBand
+
+@switch (Model)
+{
+    case PriorityBand.Critical:
+        <span class="cp-badge cp-priority-critical"><i class="bi bi-shield-fill-exclamation"></i> Critical Priority</span>
+        break;
+    case PriorityBand.High:
+        <span class="cp-badge cp-priority-high"><i class="bi bi-exclamation-triangle-fill"></i> High Priority</span>
+        break;
+    case PriorityBand.Medium:
+        <span class="cp-badge cp-priority-medium"><i class="bi bi-flag-fill"></i> Medium Priority</span>
+        break;
+    case PriorityBand.Low:
+        <span class="cp-badge cp-priority-low"><i class="bi bi-dash-circle"></i> Low Priority</span>
+        break;
+    default:
+        <span class="cp-badge cp-priority-low">@Model</span>
+        break;
+}

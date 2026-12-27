@@ -1,0 +1,274 @@
+@model CivicPulse.Models.ViewModels.HotspotAnalyticsViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Patterns Across the City";
+    ViewData["Subtitle"] = "Aggregated spatial hotspots, category distributions, and operational resolution patterns.";
+}
+
+<!-- Top Analytical Summary Metrics -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3 col-sm-6">
+        <div class="cp-metric-card">
+            <div class="cp-metric-header">
+                <span class="cp-metric-title">Active Problem Areas</span>
+                <div class="cp-metric-icon-box cp-icon-blue">
+                    <i class="bi bi-geo-alt"></i>
+                </div>
+            </div>
+            <div class="cp-metric-value">@Model.AreaHotspots.Count</div>
+            <div class="cp-metric-context text-muted">Identified urban sectors</div>
+        </div>
+    </div>
+
+    <div class="col-md-3 col-sm-6">
+        <div class="cp-metric-card">
+            <div class="cp-metric-header">
+                <span class="cp-metric-title">Top Hotspot Sector</span>
+                <div class="cp-metric-icon-box cp-icon-coral">
+                    <i class="bi bi-fire"></i>
+                </div>
+            </div>
+            <div class="cp-metric-value fs-4 text-truncate">
+                @(Model.AreaHotspots.FirstOrDefault()?.AreaName ?? "None")
+            </div>
+            <div class="cp-metric-context text-danger">
+                Index: @(Model.AreaHotspots.FirstOrDefault()?.HotspotScore ?? 0)
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 col-sm-6">
+        <div class="cp-metric-card">
+            <div class="cp-metric-header">
+                <span class="cp-metric-title">Resolution Rate</span>
+                <div class="cp-metric-icon-box cp-icon-mint">
+                    <i class="bi bi-check-all"></i>
+                </div>
+            </div>
+            <div class="cp-metric-value">@Model.Metrics.ResolutionRate%</div>
+            <div class="cp-metric-context text-success">Overall completed reports</div>
+        </div>
+    </div>
+
+    <div class="col-md-3 col-sm-6">
+        <div class="cp-metric-card">
+            <div class="cp-metric-header">
+                <span class="cp-metric-title">Overdue Reports</span>
+                <div class="cp-metric-icon-box cp-icon-amber">
+                    <i class="bi bi-clock-history"></i>
+                </div>
+            </div>
+            <div class="cp-metric-value">
+                @Model.AreaHotspots.Sum(a => a.OverdueReports)
+            </div>
+            <div class="cp-metric-context text-warning">Pending > 7 days</div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-4 mb-4">
+    <!-- Volume Velocity Chart -->
+    <div class="col-lg-7">
+        <div class="cp-card h-100 mb-0">
+            <div class="cp-card-header">
+                <div>
+                    <h5 class="cp-card-title"><i class="bi bi-graph-up-arrow text-teal"></i> Intake & Resolution Trajectory</h5>
+                    <div class="cp-card-subtitle">Comparing intake volume against closed incidents</div>
+                </div>
+            </div>
+            <div class="cp-card-body">
+                <div style="height: 280px; width: 100%;">
+                    <canvas id="analyticsTrendChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Category Breakdown Chart -->
+    <div class="col-lg-5">
+        <div class="cp-card h-100 mb-0">
+            <div class="cp-card-header">
+                <div>
+                    <h5 class="cp-card-title"><i class="bi bi-pie-chart text-teal"></i> Incident Category Distribution</h5>
+                    <div class="cp-card-subtitle">Proportion of civic reports by infrastructure domain</div>
+                </div>
+            </div>
+            <div class="cp-card-body">
+                <div style="height: 280px; width: 100%;">
+                    <canvas id="analyticsCatChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Area Hotspots Ranking Table -->
+<div class="cp-card mb-4">
+    <div class="cp-card-header">
+        <div>
+            <h5 class="cp-card-title"><i class="bi bi-bar-chart-steps text-teal"></i> Sector Hotspot Analysis</h5>
+            <div class="cp-card-subtitle">Transparent aggregation weighing open reports, overdue duration, and total density</div>
+        </div>
+    </div>
+    <div class="cp-card-body p-0">
+        <div class="cp-table-responsive">
+            <table class="cp-table">
+                <thead>
+                    <tr>
+                        <th>Sector / Ward</th>
+                        <th>Top Issue Category</th>
+                        <th>Total Reports</th>
+                        <th>Open / Active</th>
+                        <th>Overdue (&gt; 7 Days)</th>
+                        <th>Resolved</th>
+                        <th>Hotspot Score Index</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var spot in Model.AreaHotspots)
+                    {
+                        var badgeClass = spot.HotspotScore >= 12 ? "bg-danger text-white" :
+                                         spot.HotspotScore >= 8 ? "bg-warning text-dark" : "bg-light text-dark border";
+
+                        <tr>
+                            <td><strong class="text-dark">@spot.AreaName</strong></td>
+                            <td><span class="small text-muted">@spot.TopCategory</span></td>
+                            <td><span class="badge bg-light text-dark border">@spot.TotalReports</span></td>
+                            <td><span class="badge bg-warning-subtle text-warning-emphasis">@spot.OpenReports</span></td>
+                            <td>
+                                @if (spot.OverdueReports > 0)
+                                {
+                                    <span class="badge bg-danger-subtle text-danger">@spot.OverdueReports</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">0</span>
+                                }
+                            </td>
+                            <td><span class="badge bg-success-subtle text-success">@spot.ResolvedReports</span></td>
+                            <td>
+                                <span class="badge @badgeClass px-3 py-1 fs-6">
+                                    @spot.HotspotScore
+                                </span>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Area x Category Cross-Tabulation Matrix -->
+<div class="cp-card mb-0">
+    <div class="cp-card-header">
+        <div>
+            <h5 class="cp-card-title"><i class="bi bi-grid-3x3 text-teal"></i> Area & Category Correlation Matrix</h5>
+            <div class="cp-card-subtitle">Cross-tabulated frequency matrix to identify localized infrastructure patterns</div>
+        </div>
+    </div>
+    <div class="cp-card-body p-0">
+        <div class="cp-table-responsive">
+            <table class="cp-table">
+                <thead>
+                    <tr>
+                        <th>Area / Sector</th>
+                        @foreach (var cat in Model.CategoryNames)
+                        {
+                            <th class="text-center" style="font-size: 0.7rem;">@cat</th>
+                        }
+                        <th class="text-end">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Model.Matrix)
+                    {
+                        <tr>
+                            <td><strong class="text-dark">@row.AreaName</strong></td>
+                            @foreach (var cat in Model.CategoryNames)
+                            {
+                                int val = row.CategoryCounts.ContainsKey(cat) ? row.CategoryCounts[cat] : 0;
+                                <td class="text-center">
+                                    @if (val > 0)
+                                    {
+                                        <span class="badge bg-teal-subtle text-teal fw-bold" style="background-color: rgba(20, 184, 166, 0.15); color: #0f766e;">@val</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">&middot;</span>
+                                    }
+                                </td>
+                            }
+                            <td class="text-end fw-bold text-dark">@row.Total</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    // 1. Analytics Velocity Trend
+    const trendCtx = document.getElementById('analyticsTrendChart').getContext('2d');
+    const trendData = @Html.Raw(JsonSerializer.Serialize(Model.Trends));
+
+    new Chart(trendCtx, {
+        type: 'bar',
+        data: {
+            labels: trendData.map(t => t.DateLabel),
+            datasets: [
+                {
+                    label: 'Reported Issues',
+                    data: trendData.map(t => t.ReportedCount),
+                    backgroundColor: '#14B8A6',
+                    borderRadius: 4
+                },
+                {
+                    label: 'Resolved Issues',
+                    data: trendData.map(t => t.ResolvedCount),
+                    backgroundColor: '#10B981',
+                    borderRadius: 4
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'top', align: 'end' }
+            },
+            scales: {
+                y: { beginAtZero: true, ticks: { precision: 0 } },
+                x: { grid: { display: false } }
+            }
+        }
+    });
+
+    // 2. Category Distribution Polar Area
+    const catCtx = document.getElementById('analyticsCatChart').getContext('2d');
+    const catData = @Html.Raw(JsonSerializer.Serialize(Model.CategoryDistribution));
+
+    new Chart(catCtx, {
+        type: 'polarArea',
+        data: {
+            labels: catData.map(c => c.CategoryName),
+            datasets: [{
+                data: catData.map(c => c.Count),
+                backgroundColor: catData.map(c => c.ColorHex + 'CC'),
+                borderColor: '#ffffff',
+                borderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } }
+            }
+        }
+    });
+</script>
+}

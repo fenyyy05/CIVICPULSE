@@ -1,0 +1,244 @@
+@using CivicPulse.Models.Entities
+@using CivicPulse.Services.Interfaces
+@{
+    ViewData["Title"] = "Civic Intelligence Platform";
+    var metrics = ViewBag.Metrics as OverviewMetricsDto ?? new OverviewMetricsDto();
+    var categories = ViewBag.Categories as List<IssueCategory> ?? new List<IssueCategory>();
+    var recentIssues = ViewBag.RecentIssues as List<Issue> ?? new List<Issue>();
+}
+
+<!-- Hero Section -->
+<section class="cp-hero-section">
+    <div class="container position-relative" style="z-index: 2;">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-7">
+                <div class="cp-hero-badge">
+                    <i class="bi bi-broadcast"></i> CivicPulse 2.0 Live Urban Network
+                </div>
+                <h1 class="cp-hero-title">
+                    A Better City Starts With <span class="highlight">One Report.</span>
+                </h1>
+                <p class="cp-hero-subtitle">
+                    Transforming urban infrastructure reporting into an explainable, data-driven municipal command ecosystem. 
+                    Every report tells a story. Every location reveals a pattern. Every action makes a city better.
+                </p>
+                <div class="d-flex flex-wrap gap-3">
+                    <a asp-controller="Issues" asp-action="Create" class="btn btn-cp-primary py-3 px-4 fs-6">
+                        <i class="bi bi-plus-circle-fill"></i> Report a Civic Issue
+                    </a>
+                    <a asp-controller="Dashboard" asp-action="Index" class="btn btn-cp-light-outline py-3 px-4 fs-6">
+                        <i class="bi bi-speedometer2"></i> Explore Operations Command
+                    </a>
+                    <a asp-controller="Map" asp-action="Index" class="btn btn-cp-light-outline py-3 px-4 fs-6">
+                        <i class="bi bi-map-fill"></i> Interactive City Map
+                    </a>
+                </div>
+            </div>
+
+            <!-- Hero Live Preview Card -->
+            <div class="col-lg-5">
+                <div class="cp-card border-0 shadow-lg text-dark" style="background: rgba(255, 255, 255, 0.98); backdrop-filter: blur(10px);">
+                    <div class="cp-card-header bg-light border-bottom">
+                        <div class="d-flex align-items-center justify-content-between w-100">
+                            <span class="fw-bold small text-muted text-uppercase tracking-wide">
+                                <i class="bi bi-broadcast text-teal"></i> Live Municipal Telemetry
+                            </span>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                Active Sync
+                            </span>
+                        </div>
+                    </div>
+                    <div class="cp-card-body p-4">
+                        <div class="row g-3 mb-4">
+                            <div class="col-6">
+                                <div class="p-3 rounded border bg-light">
+                                    <div class="text-muted small">Total Reports</div>
+                                    <div class="fs-3 fw-bold text-dark">@metrics.TotalReports</div>
+                                    <div class="text-success small"><i class="bi bi-shield-check"></i> Verified Intake</div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="p-3 rounded border bg-light">
+                                    <div class="text-muted small">Resolved Rate</div>
+                                    <div class="fs-3 fw-bold text-dark">@metrics.ResolutionRate%</div>
+                                    <div class="text-muted small"><i class="bi bi-clock-history"></i> @metrics.AverageResolutionDays days avg</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="small fw-bold text-muted text-uppercase mb-2">Latest City Reports</div>
+                        <div class="d-flex flex-column gap-2">
+                            @foreach (var issue in recentIssues)
+                            {
+                                <a asp-controller="Issues" asp-action="Details" asp-route-id="@issue.Id" class="p-2 rounded border bg-white d-flex align-items-center justify-content-between text-decoration-none text-dark hover-shadow">
+                                    <div class="d-flex align-items-center gap-2 overflow-hidden">
+                                        <i class="bi @issue.Category.IconClass" style="color: @issue.Category.BadgeColor;"></i>
+                                        <div class="text-truncate small fw-semibold">@issue.Title</div>
+                                    </div>
+                                    <span class="badge bg-light text-muted border small ms-2">@issue.AreaName</span>
+                                </a>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- How It Works Section -->
+<section class="py-5 bg-white border-bottom">
+    <div class="container py-4">
+        <div class="text-center max-w-xl mx-auto mb-5">
+            <span class="text-uppercase small fw-bold text-teal tracking-wide">Intelligent Civic Workflow</span>
+            <h2 class="display-6 fw-bold mt-2">How CivicPulse Works</h2>
+            <p class="text-muted">A transparent bridge connecting citizen vigilance directly to municipal action teams.</p>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="p-4 rounded-3 border bg-light h-100 position-relative">
+                    <div class="cp-metric-icon-box cp-icon-teal mb-3">
+                        <i class="bi bi-geo-alt-fill"></i>
+                    </div>
+                    <div class="fw-bold fs-5 mb-2">1. Pinpoint & Document</div>
+                    <p class="text-muted small mb-0">
+                        Citizens report hazards with pinpoint interactive map coordinates, photographic evidence, and initial severity assessments.
+                    </p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-4 rounded-3 border bg-light h-100 position-relative">
+                    <div class="cp-metric-icon-box cp-icon-amber mb-3">
+                        <i class="bi bi-cpu-fill"></i>
+                    </div>
+                    <div class="fw-bold fs-5 mb-2">2. Prioritize & Deduplicate</div>
+                    <p class="text-muted small mb-0">
+                        Our transparent scoring engine evaluates safety risks (0-40), severity (0-30), waiting age (0-20), and community upvotes (0-10) while flagging nearby duplicate incidents.
+                    </p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-4 rounded-3 border bg-light h-100 position-relative">
+                    <div class="cp-metric-icon-box cp-icon-mint mb-3">
+                        <i class="bi bi-check2-circle"></i>
+                    </div>
+                    <div class="fw-bold fs-5 mb-2">3. Track & Resolve</div>
+                    <p class="text-muted small mb-0">
+                        Municipal staff review verified queues, assign field crews, record progress notes, and publish an immutable audit timeline for public accountability.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Category Showcase Section -->
+<section class="py-5 bg-light border-bottom">
+    <div class="container py-4">
+        <div class="d-flex align-items-end justify-content-between mb-4 flex-wrap gap-3">
+            <div>
+                <span class="text-uppercase small fw-bold text-teal tracking-wide">Infrastructure Scope</span>
+                <h2 class="h3 fw-bold mt-1 mb-0">Key Reporting Categories</h2>
+            </div>
+            <a asp-controller="Issues" asp-action="Create" class="btn btn-cp-outline">
+                <i class="bi bi-arrow-right-circle"></i> Submit a Report
+            </a>
+        </div>
+
+        <div class="row g-3">
+            @foreach (var cat in categories)
+            {
+                <div class="col-md-4 col-sm-6">
+                    <div class="cp-card mb-0 h-100 p-3 hover-shadow">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="cp-metric-icon-box" style="background-color: @(cat.BadgeColor)22; color: @cat.BadgeColor;">
+                                <i class="bi @cat.IconClass"></i>
+                            </div>
+                            <div>
+                                <h6 class="fw-bold mb-1">@cat.Name</h6>
+                                <p class="text-muted small mb-0">Safety factor weight: @cat.DefaultSafetyWeight pts</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<!-- Transparency & Accountability Section -->
+<section class="py-5 bg-white">
+    <div class="container py-4">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-6">
+                <span class="text-uppercase small fw-bold text-teal tracking-wide">Public Trust & Intelligence</span>
+                <h2 class="display-6 fw-bold mt-2 mb-3">No Opaque Black Boxes. Complete Resolution Transparency.</h2>
+                <p class="text-muted mb-4">
+                    CivicPulse is designed on the principle that citizens deserve to understand exactly how their reports are handled. 
+                    Every priority score is fully broken down, every status shift is audited with timestamps and staff notes, and recurring problem zones are highlighted through public hotspot analytics.
+                </p>
+                <div class="d-flex flex-column gap-3">
+                    <div class="d-flex align-items-start gap-3">
+                        <div class="text-teal fs-4"><i class="bi bi-shield-check"></i></div>
+                        <div>
+                            <div class="fw-bold">Explainable 0–100 Priority Engine</div>
+                            <div class="text-muted small">Scores are calculated using transparent weights for public safety risk, severity, aging, and citizen endorsements.</div>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-start gap-3">
+                        <div class="text-teal fs-4"><i class="bi bi-clock-history"></i></div>
+                        <div>
+                            <div class="fw-bold">Chronological Audit Timeline</div>
+                            <div class="text-muted small">Every intake, verification, assignment, and resolution timestamp is stored permanently for institutional accountability.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="p-4 rounded-3 border bg-light shadow-sm">
+                    <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
+                        <span class="fw-bold">Demonstration Accounts</span>
+                        <span class="badge bg-primary-subtle text-primary">Instant Testing</span>
+                    </div>
+                    <p class="text-muted small mb-3">Use these pre-configured demonstration accounts to experience all three persona workflows:</p>
+
+                    <div class="d-flex flex-column gap-2">
+                        <div class="p-2 rounded bg-white border d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="fw-semibold small">Municipal Operations Lead (Admin)</div>
+                                <code class="small text-muted">admin@civicpulse.org / Admin@123</code>
+                            </div>
+                            <a asp-controller="Account" asp-action="Login" class="btn btn-sm btn-cp-outline">Sign In</a>
+                        </div>
+                        <div class="p-2 rounded bg-white border d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="fw-semibold small">Field Works Officer (Staff)</div>
+                                <code class="small text-muted">staff@civicpulse.org / Staff@123</code>
+                            </div>
+                            <a asp-controller="Account" asp-action="Login" class="btn btn-sm btn-cp-outline">Sign In</a>
+                        </div>
+                        <div class="p-2 rounded bg-white border d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="fw-semibold small">Active Citizen Representative</div>
+                                <code class="small text-muted">citizen@civicpulse.org / Citizen@123</code>
+                            </div>
+                            <a asp-controller="Account" asp-action="Login" class="btn btn-sm btn-cp-outline">Sign In</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Footer -->
+<footer class="py-4 bg-dark text-white border-top border-secondary">
+    <div class="container text-center text-muted small">
+        <div class="mb-2">
+            <strong class="text-white">CivicPulse Smart City Civic Intelligence</strong> — Prototype Demonstration Platform
+        </div>
+        <div>"Every report tells a story. Every location reveals a pattern. Every action makes a city better."</div>
+    </div>
+</footer>

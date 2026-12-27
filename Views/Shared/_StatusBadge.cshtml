@@ -1,0 +1,26 @@
+@model CivicPulse.Models.Enums.IssueStatus
+
+@switch (Model)
+{
+    case IssueStatus.Submitted:
+        <span class="cp-badge cp-status-submitted"><i class="bi bi-inbox"></i> Submitted</span>
+        break;
+    case IssueStatus.Verified:
+        <span class="cp-badge cp-status-verified"><i class="bi bi-patch-check"></i> Verified</span>
+        break;
+    case IssueStatus.Assigned:
+        <span class="cp-badge cp-status-assigned"><i class="bi bi-person-gear"></i> Assigned</span>
+        break;
+    case IssueStatus.InProgress:
+        <span class="cp-badge cp-status-inprogress"><i class="bi bi-hammer"></i> In Progress</span>
+        break;
+    case IssueStatus.Resolved:
+        <span class="cp-badge cp-status-resolved"><i class="bi bi-check-circle-fill"></i> Resolved</span>
+        break;
+    case IssueStatus.Rejected:
+        <span class="cp-badge cp-status-rejected"><i class="bi bi-x-circle-fill"></i> Rejected</span>
+        break;
+    default:
+        <span class="cp-badge cp-status-submitted">@Model</span>
+        break;
+}

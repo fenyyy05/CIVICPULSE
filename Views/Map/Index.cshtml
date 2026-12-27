@@ -1,0 +1,222 @@
+@using CivicPulse.Models.Entities
+@using CivicPulse.Models.Enums
+@{
+    ViewData["Title"] = "Interactive City Map";
+    ViewData["Subtitle"] = "Geospatial intelligence and issue tracking across all urban sectors";
+    var categories = ViewBag.Categories as List<IssueCategory> ?? new List<IssueCategory>();
+    var areas = ViewBag.Areas as List<string> ?? new List<string>();
+}
+
+<div class="row g-4">
+    <!-- Filter Sidebar Column -->
+    <div class="col-lg-3">
+        <div class="cp-card mb-4">
+            <div class="cp-card-header">
+                <h6 class="cp-card-title"><i class="bi bi-funnel text-teal"></i> Map Filters</h6>
+            </div>
+            <div class="cp-card-body p-3">
+                <form id="mapFilterForm" class="d-flex flex-column gap-3">
+                    <div>
+                        <label class="cp-form-label">Category</label>
+                        <select id="filterCategory" class="cp-form-control form-select-sm">
+                            <option value="">All Categories</option>
+                            @foreach (var cat in categories)
+                            {
+                                <option value="@cat.Id">@cat.Name</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="cp-form-label">Priority Tier</label>
+                        <select id="filterPriority" class="cp-form-control form-select-sm">
+                            <option value="">All Priorities</option>
+                            <option value="Critical">Critical (75–100)</option>
+                            <option value="High">High (50–74)</option>
+                            <option value="Medium">Medium (25–49)</option>
+                            <option value="Low">Low (0–24)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="cp-form-label">Lifecycle Status</label>
+                        <select id="filterStatus" class="cp-form-control form-select-sm">
+                            <option value="">All Statuses</option>
+                            <option value="Submitted">Submitted</option>
+                            <option value="Verified">Verified</option>
+                            <option value="Assigned">Assigned</option>
+                            <option value="InProgress">In Progress</option>
+                            <option value="Resolved">Resolved</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="cp-form-label">City Ward / Area</label>
+                        <select id="filterArea" class="cp-form-control form-select-sm">
+                            <option value="">All City Areas</option>
+                            @foreach (var area in areas)
+                            {
+                                <option value="@area">@area</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="d-grid gap-2 pt-2">
+                        <button type="button" id="btnApplyMapFilters" class="btn btn-sm btn-cp-primary">
+                            <i class="bi bi-search"></i> Update View
+                        </button>
+                        <button type="button" id="btnResetMapFilters" class="btn btn-sm btn-cp-outline">
+                            Reset Filters
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Map Legend Card -->
+        <div class="cp-card mb-0">
+            <div class="cp-card-header">
+                <h6 class="cp-card-title"><i class="bi bi-palette text-teal"></i> Priority Legend</h6>
+            </div>
+            <div class="cp-card-body p-3">
+                <div class="d-flex flex-column gap-2 small">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="rounded-circle" style="width: 14px; height: 14px; background-color: #EF4444; border: 2px solid white; box-shadow: 0 0 2px rgba(0,0,0,0.5);"></span>
+                        <span class="fw-semibold text-danger">Critical Priority (75–100)</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="rounded-circle" style="width: 14px; height: 14px; background-color: #F59E0B; border: 2px solid white; box-shadow: 0 0 2px rgba(0,0,0,0.5);"></span>
+                        <span class="fw-semibold text-warning-emphasis">High Priority (50–74)</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="rounded-circle" style="width: 14px; height: 14px; background-color: #14B8A6; border: 2px solid white; box-shadow: 0 0 2px rgba(0,0,0,0.5);"></span>
+                        <span class="fw-semibold text-teal">Medium Priority (25–49)</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="rounded-circle" style="width: 14px; height: 14px; background-color: #64748B; border: 2px solid white; box-shadow: 0 0 2px rgba(0,0,0,0.5);"></span>
+                        <span class="fw-semibold text-muted">Low Priority (0–24)</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Map Area Column -->
+    <div class="col-lg-9">
+        <div class="cp-card mb-0">
+            <div class="cp-card-header d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-3">
+                    <span id="markerCountBadge" class="badge bg-light text-dark border px-3 py-2 fw-semibold">
+                        <i class="bi bi-geo-alt-fill text-teal"></i> Loading markers...
+                    </span>
+                </div>
+                <div class="d-flex gap-2">
+                    <a asp-controller="Issues" asp-action="Create" class="btn btn-sm btn-cp-primary">
+                        <i class="bi bi-plus-circle"></i> Report Issue Here
+                    </a>
+                </div>
+            </div>
+            <div class="cp-card-body p-0 position-relative">
+                <div id="cityMap" style="height: 680px; width: 100%; border-radius: 0 0 14px 14px;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const cityMap = L.map('cityMap').setView([40.7128, -74.0060], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(cityMap);
+
+    let currentMarkersLayer = L.layerGroup().addTo(cityMap);
+
+    function loadMapMarkers() {
+        const cat = document.getElementById('filterCategory').value;
+        const prio = document.getElementById('filterPriority').value;
+        const stat = document.getElementById('filterStatus').value;
+        const area = document.getElementById('filterArea').value;
+
+        const params = new URLSearchParams();
+        if (cat) params.append('categoryId', cat);
+        if (prio) params.append('priorityBand', prio);
+        if (stat) params.append('status', stat);
+        if (area) params.append('area', area);
+
+        const badge = document.getElementById('markerCountBadge');
+        badge.innerHTML = '<span class="spinner-border spinner-border-sm text-teal"></span> Refreshing...';
+
+        fetch(`/Map/GetMarkers?${params.toString()}`)
+            .then(res => res.json())
+            .then(markers => {
+                currentMarkersLayer.clearLayers();
+                badge.innerHTML = `<i class="bi bi-geo-alt-fill text-teal"></i> Displaying <strong>${markers.length}</strong> Reports`;
+
+                if (markers.length === 0) {
+                    return;
+                }
+
+                const bounds = [];
+                markers.forEach(m => {
+                    const color = m.PriorityBand === 'Critical' ? '#EF4444' :
+                                  m.PriorityBand === 'High' ? '#F59E0B' :
+                                  m.PriorityBand === 'Medium' ? '#14B8A6' : '#64748B';
+
+                    const marker = L.circleMarker([m.Latitude, m.Longitude], {
+                        radius: 9,
+                        fillColor: color,
+                        color: '#ffffff',
+                        weight: 2,
+                        opacity: 1,
+                        fillOpacity: 0.9
+                    });
+
+                    const photoHtml = m.PhotoPath ? `<div style="margin: 6px 0;"><img src="${m.PhotoPath}" style="width: 100%; max-height: 100px; object-fit: cover; border-radius: 6px;" alt="Issue Photo"/></div>` : '';
+
+                    marker.bindPopup(`
+                        <div style="min-width: 220px; font-family: Inter, sans-serif;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                                <span style="font-weight: 700; font-size: 0.85rem; color: #101828;">#${m.TrackingNumber}</span>
+                                <span style="font-size: 0.7rem; padding: 2px 6px; border-radius: 999px; background: #f1f5f9; color: #475467; font-weight: 600;">${m.Status}</span>
+                            </div>
+                            <div style="font-weight: 600; font-size: 0.9rem; color: #1D2939; margin-bottom: 4px;">${m.Title}</div>
+                            ${photoHtml}
+                            <div style="font-size: 0.78rem; color: #64748B; margin-bottom: 8px;">
+                                <i class="bi bi-geo-alt text-teal"></i> ${m.AreaName} ${m.Address ? '&bull; ' + m.Address : ''}
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #E2E8F0; padding-top: 6px;">
+                                <span style="font-size: 0.75rem; font-weight: 700; color: ${color};">
+                                    Priority: ${m.PriorityScore}/100
+                                </span>
+                                <a href="/Issues/Details/${m.Id}" class="btn btn-sm btn-cp-primary text-white" style="font-size: 0.75rem; padding: 3px 8px; text-decoration: none;">
+                                    View Details &rarr;
+                                </a>
+                            </div>
+                        </div>
+                    `);
+
+                    currentMarkersLayer.addLayer(marker);
+                    bounds.push([m.Latitude, m.Longitude]);
+                });
+
+                if (bounds.length > 0) {
+                    cityMap.fitBounds(bounds, { padding: [40, 40] });
+                }
+            })
+            .catch(err => {
+                console.error("Error loading markers:", err);
+                badge.innerText = "Error loading markers";
+            });
+    }
+
+    document.getElementById('btnApplyMapFilters').addEventListener('click', loadMapMarkers);
+    document.getElementById('btnResetMapFilters').addEventListener('click', () => {
+        document.getElementById('mapFilterForm').reset();
+        loadMapMarkers();
+    });
+
+    // Initial load
+    loadMapMarkers();
+</script>
+}
