@@ -1,0 +1,510 @@
+@model CivicPulse.Models.ViewModels.DashboardViewModel
+@using System.Text.Json
+
+@{
+    ViewData["Title"] = "City Overview";
+    ViewData["Subtitle"] = "A clear picture of reported issues, priorities, and resolution progress.";
+}
+
+<!-- Filters Bar -->
+<div class="cp-card mb-4">
+    <div class="cp-card-body p-3">
+        <form asp-action="Index" method="get" class="row g-2 align-items-center">
+            <div class="col-md-3">
+                <label class="small text-muted fw-semibold">City Area / Ward</label>
+                <select name="area" class="cp-form-control form-select-sm" onchange="this.form.submit()">
+                    <option value="All" selected="@(Model.SelectedArea == "All")">All City Sectors</option>
+                    @foreach (var area in Model.AvailableAreas)
+                    {
+                        <option value="@area" selected="@(Model.SelectedArea == area)">@area</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="small text-muted fw-semibold">Date From</label>
+                <input type="date" name="fromDate" value="@(Model.FromDate?.ToString("yyyy-MM-dd"))" class="cp-form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="small text-muted fw-semibold">Date To</label>
+                <input type="date" name="toDate" value="@(Model.ToDate?.ToString("yyyy-MM-dd"))" class="cp-form-control form-control-sm" />
+            </div>
+            <div class="col-md-3 d-flex align-items-end gap-2">
+                <button type="submit" class="btn btn-sm btn-cp-dark flex-grow-1">
+                    <i class="bi bi-filter"></i> Apply Filters
+                </button>
+                <a asp-action="Index" class="btn btn-sm btn-cp-outline">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 5 Metric Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-xl col-md-4 col-sm-6">
+        <div class="cp-metric-card">
+            <div class="cp-metric-header">
+                <span class="cp-metric-title">Total Reports</span>
+                <div class="cp-metric-icon-box cp-icon-blue">
+                    <i class="bi bi-file-earmark-text"></i>
+                </div>
+            </div>
+            <div class="cp-metric-value">@Model.Metrics.TotalReports</div>
+            <div class="cp-metric-context">
+                <i class="bi bi-info-circle text-muted"></i> All submitted civic issues
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl col-md-4 col-sm-6">
+        <div class="cp-metric-card">
+            <div class="cp-metric-header">
+                <span class="cp-metric-title">Open Issues</span>
+                <div class="cp-metric-icon-box cp-icon-amber">
+                    <i class="bi bi-clock-history"></i>
+                </div>
+            </div>
+            <div class="cp-metric-value">@Model.Metrics.OpenIssues</div>
+            <div class="cp-metric-context text-warning">
+                <i class="bi bi-lightning-charge"></i> Active workflow queue
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl col-md-4 col-sm-6">
+        <div class="cp-metric-card">
+            <div class="cp-metric-header">
+                <span class="cp-metric-title">High Priority</span>
+                <div class="cp-metric-icon-box cp-icon-coral">
+                    <i class="bi bi-shield-fill-exclamation"></i>
+                </div>
+            </div>
+            <div class="cp-metric-value">@Model.Metrics.HighPriorityIssues</div>
+            <div class="cp-metric-context text-danger">
+                <i class="bi bi-exclamation-octagon"></i> Priority score ≥ 50
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl col-md-6 col-sm-6">
+        <div class="cp-metric-card">
+            <div class="cp-metric-header">
+                <span class="cp-metric-title">Resolved Issues</span>
+                <div class="cp-metric-icon-box cp-icon-mint">
+                    <i class="bi bi-check2-circle"></i>
+                </div>
+            </div>
+            <div class="cp-metric-value">@Model.Metrics.ResolvedIssues</div>
+            <div class="cp-metric-context text-success">
+                <i class="bi bi-pie-chart"></i> @Model.Metrics.ResolutionRate% resolution rate
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl col-md-6 col-sm-12">
+        <div class="cp-metric-card">
+            <div class="cp-metric-header">
+                <span class="cp-metric-title">Avg Resolution</span>
+                <div class="cp-metric-icon-box cp-icon-teal">
+                    <i class="bi bi-stopwatch"></i>
+                </div>
+            </div>
+            <div class="cp-metric-value">@Model.Metrics.AverageResolutionDays <span class="fs-6 fw-normal text-muted">days</span></div>
+            <div class="cp-metric-context">
+                <i class="bi bi-geo"></i> Calculated from resolved data
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Main Operations Grid -->
+<div class="row g-4 mb-4">
+    <!-- City Issue Map (Leaflet) -->
+    <div class="col-lg-8">
+        <div class="cp-card h-100 mb-0">
+            <div class="cp-card-header">
+                <div>
+                    <h5 class="cp-card-title"><i class="bi bi-geo-alt text-teal"></i> Active City Issue Map</h5>
+                    <div class="cp-card-subtitle">Real-time geospatial marker density and status inspection</div>
+                </div>
+                <a asp-controller="Map" asp-action="Index" class="btn btn-sm btn-cp-outline">
+                    <i class="bi bi-arrows-fullscreen"></i> Full Screen Map
+                </a>
+            </div>
+            <div class="cp-card-body p-0">
+                <div id="dashboardMap" style="height: 440px; width: 100%; border-radius: 0 0 12px 12px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Category Distribution Donut Chart -->
+    <div class="col-lg-4">
+        <div class="cp-card h-100 mb-0">
+            <div class="cp-card-header">
+                <div>
+                    <h5 class="cp-card-title"><i class="bi bi-pie-chart text-teal"></i> Category Breakdown</h5>
+                    <div class="cp-card-subtitle">Distribution by infrastructure type</div>
+                </div>
+            </div>
+            <div class="cp-card-body">
+                <div style="height: 250px; position: relative;">
+                    <canvas id="categoryChart"></canvas>
+                </div>
+                <div class="mt-3 small d-flex flex-column gap-1">
+                    @foreach (var cat in Model.CategoryDistribution.Take(4))
+                    {
+                        <div class="d-flex align-items-center justify-content-between">
+                            <span class="d-flex align-items-center gap-2">
+                                <span class="d-inline-block rounded-circle" style="width: 10px; height: 10px; background-color: @cat.ColorHex;"></span>
+                                @cat.CategoryName
+                            </span>
+                            <span class="fw-semibold text-muted">@cat.Count (@cat.Percentage%)</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Secondary Operations Grid: Trends & Priority -->
+<div class="row g-4 mb-4">
+    <!-- Trend Chart -->
+    <div class="col-lg-8">
+        <div class="cp-card h-100 mb-0">
+            <div class="cp-card-header">
+                <div>
+                    <h5 class="cp-card-title"><i class="bi bi-graph-up text-teal"></i> 14-Day Reporting & Resolution Velocity</h5>
+                    <div class="cp-card-subtitle">Daily intake volume versus resolved issues</div>
+                </div>
+            </div>
+            <div class="cp-card-body">
+                <div style="height: 270px; width: 100%;">
+                    <canvas id="trendChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Priority Distribution -->
+    <div class="col-lg-4">
+        <div class="cp-card h-100 mb-0">
+            <div class="cp-card-header">
+                <div>
+                    <h5 class="cp-card-title"><i class="bi bi-speedometer text-teal"></i> Priority Tiers</h5>
+                    <div class="cp-card-subtitle">Active distribution across 0–100 score bands</div>
+                </div>
+            </div>
+            <div class="cp-card-body">
+                <div class="d-flex flex-column gap-3">
+                    <div>
+                        <div class="d-flex justify-content-between small fw-semibold mb-1">
+                            <span class="text-danger"><i class="bi bi-shield-fill-exclamation"></i> Critical (75–100)</span>
+                            <span>@Model.PriorityDistribution.Critical issues</span>
+                        </div>
+                        <div class="cp-priority-meter">
+                            <div class="cp-priority-bar critical" style="width: @(Model.Metrics.TotalReports > 0 ? (Model.PriorityDistribution.Critical * 100 / Model.Metrics.TotalReports) : 0)%"></div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="d-flex justify-content-between small fw-semibold mb-1">
+                            <span class="text-warning"><i class="bi bi-exclamation-triangle-fill"></i> High (50–74)</span>
+                            <span>@Model.PriorityDistribution.High issues</span>
+                        </div>
+                        <div class="cp-priority-meter">
+                            <div class="cp-priority-bar high" style="width: @(Model.Metrics.TotalReports > 0 ? (Model.PriorityDistribution.High * 100 / Model.Metrics.TotalReports) : 0)%"></div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="d-flex justify-content-between small fw-semibold mb-1">
+                            <span class="text-info"><i class="bi bi-flag-fill"></i> Medium (25–49)</span>
+                            <span>@Model.PriorityDistribution.Medium issues</span>
+                        </div>
+                        <div class="cp-priority-meter">
+                            <div class="cp-priority-bar medium" style="width: @(Model.Metrics.TotalReports > 0 ? (Model.PriorityDistribution.Medium * 100 / Model.Metrics.TotalReports) : 0)%"></div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="d-flex justify-content-between small fw-semibold mb-1">
+                            <span class="text-muted"><i class="bi bi-dash-circle"></i> Low (0–24)</span>
+                            <span>@Model.PriorityDistribution.Low issues</span>
+                        </div>
+                        <div class="cp-priority-meter">
+                            <div class="cp-priority-bar low" style="width: @(Model.Metrics.TotalReports > 0 ? (Model.PriorityDistribution.Low * 100 / Model.Metrics.TotalReports) : 0)%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4 p-3 rounded border bg-light small text-muted">
+                    <i class="bi bi-info-circle-fill text-teal"></i>
+                    <strong>Explainable Engine:</strong> Scores blend public hazard safety factors, user severity ratings, aging, and citizen upvotes.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bottom Operations Grid: Needs Attention & Hotspot Table & Activity Feed -->
+<div class="row g-4">
+    <!-- Needs Attention List -->
+    <div class="col-lg-6">
+        <div class="cp-card h-100 mb-0">
+            <div class="cp-card-header">
+                <div>
+                    <h5 class="cp-card-title text-danger">
+                        <i class="bi bi-exclamation-octagon-fill"></i> Needs Attention Queue
+                    </h5>
+                    <div class="cp-card-subtitle">Highest priority and aging unresolved civic hazards</div>
+                </div>
+                <a asp-controller="Issues" asp-action="Index" class="btn btn-sm btn-cp-outline">View All</a>
+            </div>
+            <div class="cp-card-body p-0">
+                <div class="list-group list-group-flush">
+                    @if (Model.NeedsAttentionIssues.Count == 0)
+                    {
+                        <div class="p-4 text-center text-muted small">No urgent open issues requiring attention.</div>
+                    }
+                    @foreach (var issue in Model.NeedsAttentionIssues)
+                    {
+                        <div class="list-group-item p-3 d-flex align-items-center justify-content-between">
+                            <div class="overflow-hidden me-3">
+                                <div class="d-flex align-items-center gap-2 mb-1">
+                                    <span class="fw-bold small text-muted">#@issue.TrackingNumber</span>
+                                    <partial name="_PriorityBadge" model="issue.PriorityBand" />
+                                    <span class="badge bg-light text-muted border small">@issue.AreaName</span>
+                                </div>
+                                <a asp-controller="Issues" asp-action="Details" asp-route-id="@issue.Id" class="fw-semibold text-dark text-decoration-none text-truncate d-block">
+                                    @issue.Title
+                                </a>
+                                <div class="small text-muted text-truncate mt-1">
+                                    <i class="bi @issue.Category.IconClass" style="color:@issue.Category.BadgeColor;"></i> @issue.Category.Name &bull; Score: <strong class="text-dark">@issue.PriorityScore/100</strong>
+                                </div>
+                            </div>
+                            <a asp-controller="Issues" asp-action="Details" asp-route-id="@issue.Id" class="btn btn-sm btn-cp-outline whitespace-nowrap">
+                                Review
+                            </a>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recurring Hotspot Table -->
+    <div class="col-lg-6">
+        <div class="cp-card h-100 mb-0">
+            <div class="cp-card-header">
+                <div>
+                    <h5 class="cp-card-title"><i class="bi bi-fire text-amber"></i> Recurring City Hotspots</h5>
+                    <div class="cp-card-subtitle">Aggregated problem clusters by area and severity score</div>
+                </div>
+                <a asp-controller="Analytics" asp-action="Index" class="btn btn-sm btn-cp-outline">Full Analytics</a>
+            </div>
+            <div class="cp-card-body p-0">
+                <div class="cp-table-responsive">
+                    <table class="cp-table">
+                        <thead>
+                            <tr>
+                                <th>Area / Ward</th>
+                                <th>Top Category</th>
+                                <th>Active</th>
+                                <th>Overdue</th>
+                                <th>Index</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.AreaHotspots.Count == 0)
+                            {
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted p-4">No area hotspot data available.</td>
+                                </tr>
+                            }
+                            @foreach (var spot in Model.AreaHotspots.Take(5))
+                            {
+                                <tr>
+                                    <td><strong class="text-dark">@spot.AreaName</strong></td>
+                                    <td><span class="small text-muted">@spot.TopCategory</span></td>
+                                    <td><span class="badge bg-warning-subtle text-warning-emphasis">@spot.OpenReports</span></td>
+                                    <td>
+                                        @if (spot.OverdueReports > 0)
+                                        {
+                                            <span class="badge bg-danger-subtle text-danger">@spot.OverdueReports</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small">0</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <span class="fw-bold @(spot.HotspotScore >= 10 ? "text-danger" : "text-dark")">@spot.HotspotScore</span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Activity Timeline Feed -->
+<div class="cp-card mt-4 mb-0">
+    <div class="cp-card-header">
+        <div>
+            <h5 class="cp-card-title"><i class="bi bi-activity text-teal"></i> Operations Activity Stream</h5>
+            <div class="cp-card-subtitle">Chronological record of status updates, inspections, and resolutions</div>
+        </div>
+    </div>
+    <div class="cp-card-body">
+        <div class="row g-3">
+            @if (Model.RecentActivity.Count == 0)
+            {
+                <div class="col-12 text-center text-muted small p-3">No recent status activity recorded.</div>
+            }
+            @foreach (var act in Model.RecentActivity.Take(6))
+            {
+                <div class="col-md-6">
+                    <div class="p-3 rounded border bg-light d-flex align-items-start gap-3">
+                        <div class="cp-metric-icon-box cp-icon-teal flex-shrink-0" style="width: 36px; height: 36px; font-size: 1rem;">
+                            <i class="bi bi-arrow-repeat"></i>
+                        </div>
+                        <div class="overflow-hidden flex-grow-1">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <span class="fw-bold small text-dark">Issue #@act.Issue.TrackingNumber</span>
+                                <span class="text-muted small">@act.Timestamp.ToString("MMM dd, HH:mm")</span>
+                            </div>
+                            <div class="small mb-1">
+                                <span class="badge bg-secondary-subtle text-secondary small">@act.FromStatus</span>
+                                <i class="bi bi-arrow-right small text-muted"></i>
+                                <partial name="_StatusBadge" model="act.ToStatus" />
+                            </div>
+                            <div class="text-muted small text-truncate">
+                                @(act.Comment ?? "Status updated by operations team.")
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    // 1. Initialize Dashboard Leaflet Map
+    const map = L.map('dashboardMap').setView([40.7128, -74.0060], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    // Fetch live markers
+    fetch('/Map/GetMarkers@(string.IsNullOrEmpty(Model.SelectedArea) || Model.SelectedArea == "All" ? "" : $"?area={Uri.EscapeDataString(Model.SelectedArea)}")')
+        .then(res => res.json())
+        .then(markers => {
+            const bounds = [];
+            markers.forEach(m => {
+                const color = m.PriorityBand === 'Critical' ? '#EF4444' :
+                              m.PriorityBand === 'High' ? '#F59E0B' :
+                              m.PriorityBand === 'Medium' ? '#14B8A6' : '#64748B';
+
+                const marker = L.circleMarker([m.Latitude, m.Longitude], {
+                    radius: 8,
+                    fillColor: color,
+                    color: '#ffffff',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.85
+                }).addTo(map);
+
+                marker.bindPopup(`
+                    <div style="min-width: 180px; font-family: Inter, sans-serif;">
+                        <div style="font-weight: 700; font-size: 0.9rem; margin-bottom: 4px;">#\${m.TrackingNumber}</div>
+                        <div style="font-size: 0.85rem; color: #1D2939; margin-bottom: 6px;">\${m.Title}</div>
+                        <div style="font-size: 0.75rem; color: #64748B; margin-bottom: 6px;">\${m.AreaName} &bull; \${m.CategoryName}</div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px;">
+                            <span style="font-size: 0.75rem; font-weight: 600; color: \${color};">Priority: \${m.PriorityScore}/100</span>
+                            <a href="/Issues/Details/\${m.Id}" style="color: #14B8A6; font-size: 0.75rem; font-weight: 600; text-decoration: none;">View &rarr;</a>
+                        </div>
+                    </div>
+                `);
+
+                bounds.push([m.Latitude, m.Longitude]);
+            });
+
+            if (bounds.length > 0) {
+                map.fitBounds(bounds, { padding: [30, 30] });
+            }
+        })
+        .catch(err => console.error("Error loading map markers:", err));
+
+    // 2. Trend Velocity Chart (Chart.js)
+    const trendCtx = document.getElementById('trendChart').getContext('2d');
+    const trendData = @Html.Raw(JsonSerializer.Serialize(Model.Trends));
+    
+    new Chart(trendCtx, {
+        type: 'line',
+        data: {
+            labels: trendData.map(t => t.DateLabel),
+            datasets: [
+                {
+                    label: 'Reported',
+                    data: trendData.map(t => t.ReportedCount),
+                    borderColor: '#14B8A6',
+                    backgroundColor: 'rgba(20, 184, 166, 0.1)',
+                    tension: 0.35,
+                    fill: true,
+                    pointRadius: 3
+                },
+                {
+                    label: 'Resolved',
+                    data: trendData.map(t => t.ResolvedCount),
+                    borderColor: '#10B981',
+                    backgroundColor: 'transparent',
+                    borderDash: [4, 4],
+                    tension: 0.35,
+                    pointRadius: 3
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'top', align: 'end' }
+            },
+            scales: {
+                y: { beginAtZero: true, ticks: { precision: 0 } },
+                x: { grid: { display: false } }
+            }
+        }
+    });
+
+    // 3. Category Donut Chart (Chart.js)
+    const categoryCtx = document.getElementById('categoryChart').getContext('2d');
+    const catData = @Html.Raw(JsonSerializer.Serialize(Model.CategoryDistribution));
+
+    new Chart(categoryCtx, {
+        type: 'doughnut',
+        data: {
+            labels: catData.map(c => c.CategoryName),
+            datasets: [{
+                data: catData.map(c => c.Count),
+                backgroundColor: catData.map(c => c.ColorHex),
+                borderWidth: 2,
+                borderColor: '#ffffff'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '70%',
+            plugins: {
+                legend: { display: false }
+            }
+        }
+    });
+</script>
+}

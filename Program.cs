@@ -22,6 +22,8 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
             maxRetryDelay: TimeSpan.FromSeconds(5),
             errorNumbersToAdd: null);
     });
+    options.EnableSensitiveDataLogging();
+    options.EnableDetailedErrors();
 });
 
 // 2. Identity Configuration

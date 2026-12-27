@@ -1,0 +1,313 @@
+@model CivicPulse.Models.ViewModels.AdminViewModel
+@using CivicPulse.Models.Enums
+@{
+    ViewData["Title"] = "Admin Operations Workspace";
+    ViewData["Subtitle"] = "System configuration, user role governance, category hazard weights, and demonstration tools.";
+}
+
+<!-- Summary Stats -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="cp-metric-card">
+            <div class="cp-metric-header">
+                <span class="cp-metric-title">Registered Accounts</span>
+                <div class="cp-metric-icon-box cp-icon-blue">
+                    <i class="bi bi-people"></i>
+                </div>
+            </div>
+            <div class="cp-metric-value">@Model.TotalUsers</div>
+            <div class="cp-metric-context text-muted">Citizens, Staff & Admins</div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="cp-metric-card">
+            <div class="cp-metric-header">
+                <span class="cp-metric-title">Active Categories</span>
+                <div class="cp-metric-icon-box cp-icon-teal">
+                    <i class="bi bi-tags"></i>
+                </div>
+            </div>
+            <div class="cp-metric-value">@Model.Categories.Count</div>
+            <div class="cp-metric-context text-muted">Configured hazard classes</div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="cp-metric-card">
+            <div class="cp-metric-header">
+                <span class="cp-metric-title">Potential Duplicates</span>
+                <div class="cp-metric-icon-box cp-icon-amber">
+                    <i class="bi bi-intersect"></i>
+                </div>
+            </div>
+            <div class="cp-metric-value">@Model.PotentialDuplicatesCount</div>
+            <div class="cp-metric-context text-warning">Flagged by proximity engine</div>
+        </div>
+    </div>
+</div>
+
+<!-- Tabs: Categories, Users, Demo Seeder -->
+<ul class="nav nav-tabs mb-4" id="adminTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active fw-semibold" id="categories-tab" data-bs-toggle="tab" data-bs-target="#categories" type="button" role="tab">
+            <i class="bi bi-tags"></i> Category Management
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link fw-semibold" id="users-tab" data-bs-toggle="tab" data-bs-target="#users" type="button" role="tab">
+            <i class="bi bi-people"></i> User Roles & Access
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link fw-semibold" id="tools-tab" data-bs-toggle="tab" data-bs-target="#tools" type="button" role="tab">
+            <i class="bi bi-sliders"></i> Demonstration Tools
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content" id="adminTabsContent">
+    <!-- Tab 1: Category Management -->
+    <div class="tab-pane fade show active" id="categories" role="tabpanel">
+        <div class="cp-card">
+            <div class="cp-card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="cp-card-title mb-0"><i class="bi bi-tags text-teal"></i> Issue Categories & Hazard Weights</h5>
+                </div>
+                <button type="button" class="btn btn-sm btn-cp-primary" data-bs-toggle="modal" data-bs-target="#categoryModal" onclick="resetCategoryModal()">
+                    <i class="bi bi-plus-circle"></i> Add Category
+                </button>
+            </div>
+            <div class="cp-card-body p-0">
+                <div class="cp-table-responsive">
+                    <table class="cp-table">
+                        <thead>
+                            <tr>
+                                <th>Icon & Name</th>
+                                <th>Description</th>
+                                <th>Safety Weight (0–40)</th>
+                                <th>Badge Color</th>
+                                <th>Status</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var cat in Model.Categories)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="cp-metric-icon-box" style="width: 32px; height: 32px; font-size: 0.95rem; background-color: @(cat.BadgeColor)22; color: @cat.BadgeColor;">
+                                                <i class="bi @cat.IconClass"></i>
+                                            </span>
+                                            <strong class="text-dark">@cat.Name</strong>
+                                        </div>
+                                    </td>
+                                    <td><span class="small text-muted">@cat.Description</span></td>
+                                    <td>
+                                        <span class="badge bg-light text-dark border">
+                                            @cat.DefaultSafetyWeight pts
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="rounded" style="width: 16px; height: 16px; background-color: @cat.BadgeColor; border: 1px solid #ccc;"></span>
+                                            <code class="small">@cat.BadgeColor</code>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        @if (cat.IsActive)
+                                        {
+                                            <span class="badge bg-success-subtle text-success">Active</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary-subtle text-muted">Disabled</span>
+                                        }
+                                    </td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-sm btn-cp-outline" 
+                                                onclick="editCategory(@cat.Id, '@cat.Name', '@(cat.Description?.Replace("'", "\\'"))', '@cat.IconClass', '@cat.BadgeColor', @cat.DefaultSafetyWeight, @(cat.IsActive ? "true" : "false"))">
+                                            <i class="bi bi-pencil"></i> Edit
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab 2: User Roles -->
+    <div class="tab-pane fade" id="users" role="tabpanel">
+        <div class="cp-card">
+            <div class="cp-card-header">
+                <h5 class="cp-card-title mb-0"><i class="bi bi-people text-teal"></i> User Governance & Roles</h5>
+            </div>
+            <div class="cp-card-body p-0">
+                <div class="cp-table-responsive">
+                    <table class="cp-table">
+                        <thead>
+                            <tr>
+                                <th>User</th>
+                                <th>Department / Ward</th>
+                                <th>Role</th>
+                                <th>Joined</th>
+                                <th class="text-end">Change Access</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var user in Model.Users)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <div class="cp-user-avatar" style="width: 32px; height: 32px; font-size: 0.85rem;">
+                                                @(user.FullName.Length > 0 ? user.FullName.Substring(0, 1).ToUpper() : "U")
+                                            </div>
+                                            <div>
+                                                <strong class="text-dark d-block">@user.FullName</strong>
+                                                <span class="small text-muted">@user.Email</span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td><span class="small text-muted">@(user.Department ?? "General Citizen")</span></td>
+                                    <td>
+                                        <span class="badge @(user.RoleName == "Admin" ? "bg-danger-subtle text-danger" : user.RoleName == "Staff" ? "bg-primary-subtle text-primary" : "bg-light text-dark border")">
+                                            @user.RoleName
+                                        </span>
+                                    </td>
+                                    <td><span class="small text-muted">@user.CreatedAt.ToString("MMM dd, yyyy")</span></td>
+                                    <td class="text-end">
+                                        <form asp-action="ChangeUserRole" method="post" class="d-inline-flex gap-1 align-items-center justify-content-end">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="userId" value="@user.Id" />
+                                            <select name="newRole" class="cp-form-control form-select-sm" style="width: auto;">
+                                                <option value="Citizen" selected="@(user.RoleName == "Citizen")">Citizen</option>
+                                                <option value="Staff" selected="@(user.RoleName == "Staff")">Staff</option>
+                                                <option value="Admin" selected="@(user.RoleName == "Admin")">Admin</option>
+                                            </select>
+                                            <button type="submit" class="btn btn-sm btn-cp-dark">Update</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab 3: Demo Seeder Tools -->
+    <div class="tab-pane fade" id="tools" role="tabpanel">
+        <div class="cp-card">
+            <div class="cp-card-header">
+                <h5 class="cp-card-title mb-0"><i class="bi bi-sliders text-teal"></i> Academic Demonstration & Testing Tools</h5>
+            </div>
+            <div class="cp-card-body p-4">
+                <div class="row align-items-center g-4">
+                    <div class="col-md-8">
+                        <h6 class="fw-bold text-dark">Seed Live Demonstration Civic Issues</h6>
+                        <p class="text-muted small mb-0">
+                            Generates realistic test issues distributed across Downtown, Riverside, Westside, North Industrial, and East Suburbs with live GPS coordinates, diverse hazard categories, severity ratings, and audit histories.
+                        </p>
+                    </div>
+                    <div class="col-md-4 text-md-end">
+                        <form asp-action="SeedDemoReports" method="post" onsubmit="return confirm('Generate fresh demonstration issues across the city?');">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-cp-primary">
+                                <i class="bi bi-cloud-arrow-down-fill"></i> Seed 6 Test Reports
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Category Modal -->
+<div class="modal fade" id="categoryModal" tabindex="-1" aria-labelledby="categoryModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="SaveCategory" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="modalCatId" name="Id" value="" />
+
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="categoryModalLabel">Category Configuration</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="cp-form-label">Category Name *</label>
+                        <input type="text" id="modalCatName" name="Name" class="cp-form-control" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="cp-form-label">Description</label>
+                        <textarea id="modalCatDesc" name="Description" rows="2" class="cp-form-control"></textarea>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="cp-form-label">Bootstrap Icon Class</label>
+                            <input type="text" id="modalCatIcon" name="IconClass" class="cp-form-control" value="bi-cone-striped" required />
+                        </div>
+                        <div class="col-6">
+                            <label class="cp-form-label">Badge Color (Hex)</label>
+                            <input type="color" id="modalCatColor" name="BadgeColor" class="cp-form-control form-control-color w-100" value="#14B8A6" required />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="cp-form-label">Safety Factor Weight (0 to 40 points)</label>
+                        <input type="number" id="modalCatWeight" name="DefaultSafetyWeight" min="0" max="40" class="cp-form-control" value="20" required />
+                        <div class="form-text small">Used by priority scoring algorithm to weight public hazards.</div>
+                    </div>
+
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="modalCatActive" name="IsActive" value="true" checked />
+                        <label class="form-check-label small fw-semibold" for="modalCatActive">Active for citizen reporting</label>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-cp-outline" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-cp-primary">Save Category</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    function resetCategoryModal() {
+        document.getElementById('modalCatId').value = '';
+        document.getElementById('modalCatName').value = '';
+        document.getElementById('modalCatDesc').value = '';
+        document.getElementById('modalCatIcon').value = 'bi-geo-alt';
+        document.getElementById('modalCatColor').value = '#14B8A6';
+        document.getElementById('modalCatWeight').value = '20';
+        document.getElementById('modalCatActive').checked = true;
+        document.getElementById('categoryModalLabel').innerText = 'Add New Category';
+    }
+
+    function editCategory(id, name, desc, icon, color, weight, active) {
+        document.getElementById('modalCatId').value = id;
+        document.getElementById('modalCatName').value = name;
+        document.getElementById('modalCatDesc').value = desc;
+        document.getElementById('modalCatIcon').value = icon;
+        document.getElementById('modalCatColor').value = color;
+        document.getElementById('modalCatWeight').value = weight;
+        document.getElementById('modalCatActive').checked = active;
+        document.getElementById('categoryModalLabel').innerText = 'Edit Category: ' + name;
+        new bootstrap.Modal(document.getElementById('categoryModal')).show();
+    }
+</script>
+}

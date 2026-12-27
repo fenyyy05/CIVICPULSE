@@ -60,3 +60,21 @@ logs/
 
 ## Secrets / environment-specific
 appsettings.Production.json
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+appsettings.Development.json
+appsettings.Production.json
+secrets.json
+*.pfx
+*.pem
+
+# Local database utilities
+open-mysql.bat
+queries.sql
+
+# User uploads
+wwwroot/uploads/*
+!wwwroot/uploads/.gitkeep
